@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KOSS MARKET</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d21;--mut:#6b6b73;--line:#e4e2dc;--pri:#e8590c;--pri2:#fff1e8;--ok:#2b8a3e;--bad:#c92a2a}
+@media(prefers-color-scheme:dark){:root{--bg:#141416;--card:#1f1f23;--ink:#f2f2f4;--mut:#9a9aa3;--line:#33333a;--pri2:#3a2416}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#app{max-width:480px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;position:relative;border-inline:1px solid var(--line)}
+.top{background:var(--card);border-bottom:1px solid var(--line);padding:10px 14px}
+.top b{color:var(--pri);font-size:18px;letter-spacing:.5px}.top span{display:block;font-size:11px;color:var(--mut)}
+.body{flex:1;overflow:auto;padding:12px}
+.nav{display:flex;background:var(--card);border-top:1px solid var(--line)}
+.nav button{flex:1;padding:9px 0 8px;border:0;background:none;color:var(--mut);font-size:11.5px}
+.nav button.on{color:var(--pri);font-weight:700}.nav i{display:block;font-style:normal;font-size:19px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+.lbl{font-size:12px;color:var(--mut);margin:10px 0 3px;display:block}
+.btn{border:0;background:var(--pri);color:#fff;padding:12px 14px;border-radius:11px;font-weight:700;font-size:14.5px;width:100%;margin-top:12px}
+.btn.sm{width:auto;padding:7px 12px;font-size:13px;margin:0}.btn.ghost{background:var(--bg);color:var(--ink);border:1px solid var(--line)}.btn.red{background:var(--bad)}.btn.green{background:var(--ok)}
+.btn:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer}
+.ph{height:110px;display:flex;align-items:center;justify-content:center;font-size:46px}
+.card .n{padding:8px 10px 0;font-size:13.5px;font-weight:600}.card .p{padding:2px 10px;font-weight:800;color:var(--pri)}.card .s{padding:0 10px 9px;font-size:11.5px;color:var(--mut)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mut{color:var(--mut);font-size:12.5px}h3{margin:4px 0 8px;font-size:17px}h4{margin:0 0 3px;font-size:14.5px}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--pri2);color:var(--pri);font-weight:700}
+.badge.ok{background:#e6f4ea;color:var(--ok)}.badge.bad{background:#fdeaea;color:var(--bad)}.badge.gr{background:var(--line);color:var(--mut)}
+.err{background:#fdeaea;color:var(--bad);padding:9px 11px;border-radius:10px;margin-top:10px;font-size:13.5px}
+.okmsg{background:#e6f4ea;color:var(--ok);padding:9px 11px;border-radius:10px;margin-top:10px;font-size:13.5px}
+.qty{display:flex;align-items:center;gap:8px}.qty button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+.ov{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:5}
+.sheet{background:var(--bg);width:100%;max-height:90%;overflow:auto;border-radius:18px 18px 0 0;padding:14px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+.chip{white-space:nowrap;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px}.chip.on{background:var(--ink);color:var(--bg)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL='https://gmhxymavrbmvnaihyoxk.supabase.co';
+const SB_KEY='sb_publishable_s0kyG1_avhX0oHKqntXASw_B-YTc--y';
+const VERSION='0.2.1 · Photos';
+let sb=null;
+const S={ready:false,user:null,profile:null,tab:'home',cats:[],products:[],q:'',cat:'',detail:null,variants:[],shop:null,myProducts:[],adminShops:[],msg:'',err:'',mode:'login',busy:false,sheet:null};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=(n,c)=>(c=='CDF'?Math.round(n)+' FC':'$'+(+n).toFixed(2));
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function lev(a,b){const m=[];for(let i=0;i<=a.length;i++)m[i]=[i];for(let j=0;j<=b.length;j++)m[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]==b[j-1]?0:1));return m[a.length][b.length]}
+function match(p,q){const hay=norm([p.name,p.brand,p.description,p.shops?.name].join(' '));const ws=hay.split(/\s+/);return norm(q).split(/\s+/).filter(Boolean).every(t=>hay.includes(t)||ws.some(w=>lev(w,t)<=(t.length>4?2:1)))}
+function digits(p){let d=String(p).replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('0'))d='243'+d.slice(1);return d}
+const alias=p=>digits(p)+'@users.koss-market.app';
+const bg=id=>`background:hsl(${(String(id).charCodeAt(0)*37+String(id).charCodeAt(2||0)*11)%360} 70% 92%)`;
+function say(m,e){S.msg=e?'':m;S.err=e?m:'';render()}
+
+/* ---------- données ---------- */
+async function loadProfile(){if(!S.user){S.profile=null;return}const{data}=await sb.from('profiles').select('*').eq('id',S.user.id).maybeSingle();S.profile=data}
+async function loadCats(){const{data}=await sb.from('categories').select('id,name').order('id');S.cats=data||[]}
+async function loadProducts(){const{data,error}=await sb.from('products').select('id,name,price,currency,description,brand,condition,photos,shop_id,shops(name,is_restaurant,address)').order('created_at',{ascending:false}).limit(200);if(error)say('Chargement impossible : '+error.message,1);S.products=data||[]}
+async function loadShop(){if(!S.user){S.shop=null;S.myProducts=[];return}const{data}=await sb.from('shops').select('*').eq('owner_id',S.user.id).maybeSingle();S.shop=data;if(data){const r=await sb.from('products').select('id,name,price,currency,blocked,product_variants(id,label,stock)').eq('shop_id',data.id).order('created_at',{ascending:false});S.myProducts=r.data||[]}else S.myProducts=[]}
+async function loadAdmin(){const{data}=await sb.from('shops').select('id,name,address,is_restaurant,blocked,featured,trusted_partner,commission_rate,created_at').order('created_at',{ascending:false});S.adminShops=data||[]}
+async function refresh(){S.busy=true;render();await Promise.all([loadCats(),loadProducts()]);await loadProfile();await loadShop();if(S.profile?.role=='super_admin')await loadAdmin();S.busy=false;render()}
+
+/* ---------- vues ---------- */
+function home(){const l=S.products.filter(p=>(!S.cat||p.shops&&S.catOf?.[p.id]==S.cat)&&(!S.q||match(p,S.q)));
+return `<input placeholder="🔍 Produit, marque, boutique… (essayez « samsng »)" value="${esc(S.q)}" data-i="q">
+${l.length?`<div class="grid" id="grid" style="margin-top:10px">${l.map(card).join('')}</div>`:`<p class="mut" style="text-align:center;padding:40px 12px" id="grid">${S.products.length?'Aucun résultat.':'Aucun produit pour le moment. Les premiers vendeurs arrivent bientôt.'}</p>`}`}
+const thumb=p=>p.photos&&p.photos[0]?`<img src="${esc(p.photos[0])}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover">`:(p.shops?.is_restaurant?'🍽️':'🛍️');
+function card(p){return `<div class="card" data-a="open" data-v="${p.id}"><div class="ph" style="${bg(p.id)}">${thumb(p)}</div><div class="n">${esc(p.name)}</div><div class="p">${$(p.price,p.currency)}</div><div class="s">${esc(p.shops?.name)}</div></div>`}
+function account(){
+if(!S.user&&S.mode=='admin')return `<div class="box"><h3>Connexion administrateur</h3><label class="lbl">Adresse e-mail</label><input id="em" type="email" autocomplete="username"><label class="lbl">Mot de passe</label><input id="pw" type="password" autocomplete="current-password"><button class="btn" data-a="adminlogin" ${S.busy?'disabled':''}>Se connecter</button><button class="btn ghost" data-a="mode">Retour</button></div>`;
+if(S.user){const p=S.profile||{};return `<div class="box"><h3>${esc(p.first_name)} ${esc(p.last_name)}</h3><div class="mut">Téléphone : ${esc(p.phone||'—')}</div><div style="margin-top:6px"><span class="badge">${p.role=='super_admin'?'Super administrateur':p.role=='seller'?'Vendeur':p.role=='driver'?'Livreur':p.role=='admin'?'Administrateur':'Acheteur'}</span></div><button class="btn ghost" data-a="logout">Se déconnecter</button></div><div class="mut" style="text-align:center">Version ${VERSION}</div>`}
+const su=S.mode=='signup';
+return `<div class="box"><h3>${su?'Créer un compte':'Connexion'}</h3>
+${su?`<label class="lbl">Prénom</label><input id="fn" autocomplete="given-name"><label class="lbl">Nom</label><input id="ln" autocomplete="family-name">`:''}
+<label class="lbl">Numéro de téléphone</label><input id="ph" type="tel" inputmode="tel" placeholder="Ex. 0970 000 000" autocomplete="tel">
+<label class="lbl">Mot de passe</label><input id="pw" type="password" autocomplete="${su?'new-password':'current-password'}">
+${su?`<label class="lbl">Confirmer le mot de passe</label><input id="pw2" type="password" autocomplete="new-password">`:''}
+<button class="btn" data-a="${su?'signup':'login'}" ${S.busy?'disabled':''}>${su?'Créer mon compte':'Se connecter'}</button>
+<button class="btn ghost" data-a="mode">${su?'J\'ai déjà un compte':'Pas encore de compte ? S\'inscrire'}</button></div><div style="text-align:center"><button class="chip" data-a="modeadmin">Connexion administrateur</button></div>`}
+function myShop(){
+if(!S.user)return `<div class="box"><h3>Ma boutique</h3><p class="mut">Connectez-vous pour créer votre boutique et vendre sur KOSS MARKET.</p><button class="btn" data-a="goacc">Se connecter</button></div>`;
+if(!S.shop)return `<div class="box"><h3>Créer ma boutique</h3><p class="mut">Une seule boutique par commerçant. Vous pourrez commencer à vendre après sa création, sous réserve des contrôles de KOSS MARKET.</p>
+<label class="lbl">Nom de la boutique</label><input id="sn"><label class="lbl">Catégorie</label><select id="sc">${S.cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>
+<label class="lbl">Adresse de la boutique</label><input id="sa" placeholder="Commune, quartier, avenue, repère"><label class="lbl">Description</label><textarea id="sd" rows="2"></textarea>
+<button class="btn" data-a="mkshop" ${S.busy?'disabled':''}>Créer ma boutique</button></div>`;
+const s=S.shop;return `<div class="box"><div class="row"><h3 style="margin:0">${esc(s.name)}</h3>${s.blocked?'<span class="badge bad">Bloquée</span>':'<span class="badge ok">Active</span>'}</div><div class="mut">${esc(s.address)}</div><div class="mut">Commission : ${(s.commission_rate*100).toFixed(0)}% par vente${s.trusted_partner?' · Partenaire de confiance':''}</div></div>
+<div class="row" style="margin:6px 0"><h3 style="margin:0">Mes produits (${S.myProducts.length})</h3><button class="btn sm" data-a="newp">+ Produit</button></div>
+${S.myProducts.map(p=>`<div class="box"><div class="row"><h4>${esc(p.name)}</h4><b>${$(p.price,p.currency)}</b></div>${p.blocked?'<span class="badge bad">Bloqué</span>':''}${(p.product_variants||[]).map(v=>`<div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><span>${esc(v.label)} <span class="badge ${v.stock>0?'ok':'gr'}">${v.stock>0?'Disponible':'Épuisé'}</span></span><div class="qty"><button data-a="stk" data-v="${v.id}|-1">−</button>${v.stock}<button data-a="stk" data-v="${v.id}|1">+</button></div></div>`).join('')}</div>`).join('')||'<p class="mut">Aucun produit. Touchez « + Produit » pour publier le premier.</p>'}`}
+function admin(){return `<h3>Boutiques (${S.adminShops.length})</h3>${S.adminShops.map(s=>`<div class="box"><div class="row"><h4>${esc(s.name)}</h4><span class="badge ${s.blocked?'bad':'ok'}">${s.blocked?'Bloquée':'Active'}</span></div><div class="mut">${esc(s.address)}${s.is_restaurant?' · Restaurant':''}</div>
+<div class="row" style="margin-top:8px;flex-wrap:wrap;justify-content:flex-start"><button class="btn sm ${s.blocked?'green':'red'}" data-a="adm" data-v="${s.id}|blocked|${!s.blocked}">${s.blocked?'Débloquer':'Bloquer'}</button><button class="btn sm ghost" data-a="adm" data-v="${s.id}|featured|${!s.featured}">${s.featured?'★ Retirer de la sélection':'☆ Notre sélection'}</button><button class="btn sm ghost" data-a="adm" data-v="${s.id}|trusted_partner|${!s.trusted_partner}">${s.trusted_partner?'Retirer le badge de confiance':'Partenaire de confiance'}</button></div></div>`).join('')||'<p class="mut">Aucune boutique inscrite.</p>'}`}
+function sheetHtml(){
+if(S.detail){const p=S.detail;return `<div class="ov" data-a="close"><div class="sheet" data-stop><div style="margin-bottom:8px"><button class="btn ghost sm" data-a="close">← Retour</button></div>${p.photos&&p.photos.length?`<div style="display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory">${p.photos.map(u=>`<img src="${esc(u)}" alt="" style="flex:0 0 100%;scroll-snap-align:center;height:240px;object-fit:cover;border-radius:14px">`).join('')}</div>${p.photos.length>1?'<div class="mut" style="text-align:center">Faites glisser pour voir les photos</div>':''}`:`<div class="ph" style="${bg(p.id)};border-radius:14px;height:130px;font-size:64px">${thumb(p)}</div>`}<h3 style="margin-top:10px">${esc(p.name)}</h3><div class="row"><b style="color:var(--pri);font-size:20px">${$(p.price,p.currency)}</b>${p.condition?`<span class="badge gr">${p.condition=='new'?'Neuf':'Occasion'}</span>`:''}</div><div class="mut" style="margin:4px 0">${esc(p.shops?.name)} · ${esc(p.shops?.address)}</div>${p.brand?`<div class="mut">Marque : ${esc(p.brand)}</div>`:''}<p>${esc(p.description)}</p>
+${S.variants.length?`<div class="chips">${S.variants.map(v=>`<span class="chip ${v.available?'':'gr'}">${esc(v.label)}${v.available?'':' — Épuisé'}</span>`).join('')}</div>`:''}
+<div class="box" style="margin-top:8px"><span class="mut">Le panier et la commande arrivent à la prochaine étape.</span></div></div></div>`}
+if(S.sheet=='newp')return `<div class="ov" data-a="close"><div class="sheet" data-stop><div style="margin-bottom:8px"><button class="btn ghost sm" data-a="close">← Retour</button></div><h3>Nouveau produit</h3><label class="lbl">Nom</label><input id="pn"><label class="lbl">Description</label><textarea id="pd" rows="2"></textarea>
+<div style="display:flex;gap:8px"><div style="flex:2"><label class="lbl">Prix</label><input id="pp" type="number" step="0.01" inputmode="decimal"></div><div style="flex:1"><label class="lbl">Devise</label><select id="pc"><option>USD</option><option>CDF</option></select></div></div>
+<label class="lbl">Marque (facultatif)</label><input id="pb"><label class="lbl">État</label><select id="ps"><option value="new">Neuf</option><option value="used">Occasion</option></select>
+<label class="lbl">Photos (jusqu'à 5)</label><input id="pf" type="file" accept="image/*" multiple>
+<label class="lbl">Variantes, séparées par des virgules (tailles, couleurs…). Laissez vide s'il n'y en a pas.</label><input id="pv" placeholder="Ex. S, M, L"><label class="lbl">Stock par variante</label><input id="pq" type="number" value="1" inputmode="numeric">
+${S.err?`<div class="err">${esc(S.err)}</div>`:''}<button class="btn" data-a="savep" ${S.busy?'disabled':''}>Publier</button><button class="btn ghost" data-a="close">Annuler</button></div></div>`;return ''}
+function render(){const app=document.getElementById('app');const old=document.getElementById('body');const st=old?old.scrollTop:0;
+if(!S.ready){app.innerHTML='<div class="body" style="display:flex;align-items:center;justify-content:center"><span class="mut">Chargement…</span></div>';return}
+const tabs=[['home','🏠','Accueil'],['shop','🏪','Ma boutique'],['acc','👤','Compte']];if(S.profile?.role=='super_admin')tabs.splice(2,0,['adm','🛡️','Admin']);
+const view=S.tab=='home'?home():S.tab=='shop'?myShop():S.tab=='adm'?admin():account();
+app.innerHTML=`<div class="top"><b>KOSS MARKET</b><span>Tout Bukavu dans votre poche</span></div><div class="body" id="body">${S.err&&!S.sheet?`<div class="err" style="margin:0 0 10px">${esc(S.err)}</div>`:''}${S.msg?`<div class="okmsg" style="margin:0 0 10px">${esc(S.msg)}</div>`:''}${view}</div><div class="nav">${tabs.map(([k,i,l])=>`<button class="${S.tab==k?'on':''}" data-a="tab" data-v="${k}"><i>${i}</i>${l}</button>`).join('')}</div>${sheetHtml()}`;
+const nb=document.getElementById('body');if(nb)nb.scrollTop=st}
+
+/* ---------- actions ---------- */
+function compress(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const m=1280,r=Math.min(1,m/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):ko(new Error('Photo illisible')),'image/jpeg',.8)};im.onerror=()=>ko(new Error('Photo illisible'));im.src=u})}
+const val=id=>(document.getElementById(id)?.value||'').trim();
+const A={
+tab:v=>{S.tab=v;S.msg='';S.err='';render()},goacc:()=>{S.tab='acc';render()},close:()=>{if(history.state&&history.state.s){history.back();return}S.detail=null;S.sheet=null;S.err='';render()},mode:()=>{S.mode=S.mode=='login'?'signup':'login';S.err='';S.msg='';render()},
+open:async v=>{S.detail=S.products.find(p=>p.id==v);S.variants=[];history.pushState({s:1},'');render();const{data}=await sb.from('public_variants').select('id,label,available').eq('product_id',v);S.variants=data||[];render()},
+signup:async()=>{const fn=val('fn'),ln=val('ln'),ph=val('ph'),pw=document.getElementById('pw').value,pw2=document.getElementById('pw2').value;
+if(!fn||!ln)return say('Entrez votre prénom et votre nom.',1);if(digits(ph).length<9)return say('Numéro de téléphone invalide.',1);if(pw.length<6)return say('Mot de passe : 6 caractères minimum.',1);if(pw!==pw2)return say('Les mots de passe ne correspondent pas.',1);
+S.busy=true;render();const{data,error}=await sb.auth.signUp({email:alias(ph),password:pw,options:{data:{phone:'+'+digits(ph),first_name:fn,last_name:ln}}});S.busy=false;
+if(error)return say(/database error|already|registered/i.test(error.message)?'Ce numéro est déjà utilisé.':error.message,1);
+if(!data.session)return say('Compte créé, mais la confirmation par e-mail est encore activée dans Supabase. Désactivez « Confirm email » puis connectez-vous.',1);
+S.user=data.user;S.tab='home';await refresh();say('Bienvenue sur KOSS MARKET !')},
+login:async()=>{const ph=val('ph'),pw=document.getElementById('pw').value;if(!ph||!pw)return say('Entrez votre numéro et votre mot de passe.',1);
+S.busy=true;render();const{data,error}=await sb.auth.signInWithPassword({email:alias(ph),password:pw});S.busy=false;
+if(error)return say('Numéro ou mot de passe incorrect.',1);S.user=data.user;S.tab='home';await refresh()},
+modeadmin:()=>{S.mode='admin';S.err='';S.msg='';render()},
+adminlogin:async()=>{const em=val('em'),pw=document.getElementById('pw').value;if(!em||!pw)return say('Entrez votre e-mail et votre mot de passe.',1);S.busy=true;render();const{data,error}=await sb.auth.signInWithPassword({email:em,password:pw});S.busy=false;if(error)return say('E-mail ou mot de passe incorrect.',1);S.user=data.user;S.tab='home';S.mode='login';await refresh()},
+logout:async()=>{await sb.auth.signOut();S.user=null;S.profile=null;S.shop=null;S.myProducts=[];S.tab='home';render()},
+mkshop:async()=>{const n=val('sn'),a=val('sa');if(!n||!a)return say('Nom et adresse sont obligatoires.',1);const cid=+document.getElementById('sc').value;const cat=S.cats.find(c=>c.id==cid);
+const sd=val('sd');S.busy=true;render();const{error}=await sb.from('shops').insert({owner_id:S.user.id,name:n,address:a,description:sd,category_id:cid,is_restaurant:cat?.name=='Restaurants'});S.busy=false;
+if(error)return say(error.message,1);await refresh();say('Boutique créée ✓')},
+newp:()=>{S.sheet='newp';S.err='';history.pushState({s:1},'');render()},
+savep:async()=>{const n=val('pn'),pr=parseFloat(val('pp'));if(!n||!(pr>=0))return say('Nom et prix obligatoires.',1);
+const labs=val('pv').split(',').map(x=>x.trim()).filter(Boolean);const q=Math.max(0,parseInt(val('pq'))||0);
+const row={shop_id:S.shop.id,category_id:S.shop.category_id,name:n,description:val('pd'),brand:val('pb')||null,price:pr,currency:val('pc'),condition:val('ps')};
+const files=[...(document.getElementById('pf')?.files||[])].slice(0,5);
+S.busy=true;render();const{data,error}=await sb.from('products').insert(row).select('id').single();
+if(error){S.busy=false;return say(error.message,1)}
+const{error:e2}=await sb.from('product_variants').insert((labs.length?labs:['Standard']).map(l=>({product_id:data.id,label:l,stock:q})));
+if(e2){S.busy=false;return say(e2.message,1)}
+const urls=[];let photoErr='';
+for(let k=0;k<files.length;k++){try{const blob=await compress(files[k]);const path=S.user.id+'/'+data.id+'/'+Date.now()+'_'+k+'.jpg';const up=await sb.storage.from('product-photos').upload(path,blob,{contentType:'image/jpeg'});if(up.error)throw up.error;urls.push(sb.storage.from('product-photos').getPublicUrl(path).data.publicUrl)}catch(x){photoErr=x.message||'erreur'}}
+if(urls.length)await sb.from('products').update({photos:urls}).eq('id',data.id);
+S.busy=false;S.sheet=null;await refresh();photoErr?say('Produit publié, mais une photo n\'a pas été envoyée : '+photoErr,1):say('Produit publié ✓')},
+stk:async v=>{const[id,d]=v.split('|');const pv=S.myProducts.flatMap(p=>p.product_variants).find(x=>x.id==id);const ns=Math.max(0,pv.stock+ +d);pv.stock=ns;render();const{error}=await sb.from('product_variants').update({stock:ns}).eq('id',id);if(error){say(error.message,1);await refresh()}},
+adm:async v=>{const[id,col,val_]=v.split('|');const{error}=await sb.from('shops').update({[col]:val_=='true'}).eq('id',id);if(error)return say(error.message,1);await loadAdmin();render()}};
+window.addEventListener('popstate',()=>{S.detail=null;S.sheet=null;S.err='';render()});
+document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;if(el.dataset.a=='close'&&e.target!==el&&e.target.closest('[data-stop]'))return;A[el.dataset.a]?.(el.dataset.v)});
+document.addEventListener('input',e=>{if(e.target.dataset.i=='q'){S.q=e.target.value;const g=document.getElementById('grid');if(g){const l=S.products.filter(p=>!S.q||match(p,S.q));g.outerHTML=l.length?`<div class="grid" id="grid" style="margin-top:10px">${l.map(card).join('')}</div>`:'<p class="mut" style="text-align:center;padding:40px 12px" id="grid">Aucun résultat.</p>'}}});
+(async function init(){try{sb=supabase.createClient(SB_URL,SB_KEY);const{data}=await sb.auth.getSession();S.user=data.session?.user||null}catch(e){S.err='Connexion au serveur impossible.'}S.ready=true;await refresh()})();
+</script>
+</body>
+</html>
